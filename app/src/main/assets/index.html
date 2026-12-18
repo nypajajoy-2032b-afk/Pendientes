@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pendientes con alarma</title>
+<meta name="claude:search" content="Lista de tareas por día con alarma sonora. Eliges la hora, cada cuántos minutos se repite y el sonido; al sonar muestra en pantalla completa las tareas pendientes del día. Parecido a un despertador combinado con una agenda diaria.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffb400">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#e8edf1;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#cfd8df;--blue:#2b4bff;--amber:#ffb400;--red:#d6372b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1720;--card:#18232e;--ink:#eaf0f5;--mute:#93a3b1;--line:#2b3a47;--blue:#7d93ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--card:#18232e;--ink:#eaf0f5;--mute:#93a3b1;--line:#2b3a47;--blue:#7d93ff;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2rem;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 18px}
+.day{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.day button{width:44px;height:44px;font-size:1.2rem}
+.day input{flex:1;height:44px;text-align:center}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;padding:0 14px;min-height:40px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
+.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+:root[data-theme="dark"] .primary{color:#0f1720}
+.alarm{background:var(--ink);color:var(--bg);border-radius:18px;padding:18px;margin-bottom:22px}
+.alarm h2{margin:0 0 12px;font-size:1.1rem;display:flex;justify-content:space-between;align-items:center}
+.alarm .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.alarm label{display:flex;flex-direction:column;font-size:.85rem;gap:4px;opacity:.95}
+.alarm input,.alarm select{background:rgba(255,255,255,.12);color:inherit;border-color:rgba(255,255,255,.25)}
+.alarm option{color:#14202b}
+.alarm .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.alarm button{background:transparent;border-color:rgba(255,255,255,.4);color:inherit}
+#arm{background:var(--amber);color:#14202b;border-color:var(--amber);font-weight:800;flex:1}
+#arm.on{background:#2fbf71;border-color:#2fbf71}
+#status{font-size:.85rem;margin-top:10px;opacity:.9}
+.add{display:flex;gap:8px;margin-bottom:14px}
+.add input[type=text]{flex:1}
+.add input[type=time]{width:120px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+li input[type=checkbox]{width:24px;height:24px;accent-color:var(--blue)}
+li .t{flex:1;overflow-wrap:anywhere}
+li.done .t{text-decoration:line-through;color:var(--mute)}
+li .h{color:var(--mute);font-size:.85rem}
+li .x{border:none;background:none;color:var(--red);font-size:1.2rem;padding:0 6px}
+.empty{color:var(--mute);text-align:center;padding:26px 0}
+#ring{position:fixed;inset:0;background:var(--amber);color:#14202b;display:none;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));z-index:50;overflow:auto}
+#ring.show{display:flex;animation:pulse 1s infinite alternate}
+@keyframes pulse{from{background:#ffb400}to{background:#ffd25a}}
+@media (prefers-reduced-motion:reduce){#ring.show{animation:none}}
+#ring h2{font-size:2.4rem;margin:0;font-weight:800;letter-spacing:-.02em}
+#ring ul{margin:18px 0;flex:1}
+#ring li{background:#fff;border-color:#14202b;color:#14202b}
+#ring li .h{color:#5d6b78}
+#ring button{min-height:56px;font-size:1.15rem;font-weight:800;background:#14202b;color:#fff;border:none}
+.hint{font-size:.85rem;color:var(--mute);margin-top:24px}
+.add{flex-wrap:wrap}.add input[type=text]{flex:1 1 100%}.add input[type=time]{flex:1}
+#ring.quiet{animation:none;background:#fff3cf}
+#ring #mute{width:80px;height:80px;border-radius:50%;font-size:2.2rem;padding:0;align-self:flex-end;background:#d6372b;color:#fff}
+#ring.quiet #mute,#ring.quiet #rh{display:none}
+#ring #close{display:none}
+#ring.quiet #close{display:block}
+.mic{width:48px;padding:0;font-size:1.25rem}
+.mic.rec{background:var(--red);color:#fff;border-color:var(--red)}
+#voz{background:var(--card);border:2px solid var(--blue);border-radius:12px;padding:12px;margin-bottom:14px;display:none}
+#voz .row{display:flex;gap:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pendientes</h1>
+  <p class="sub" id="sub"></p>
+  <button class="primary" id="install" type="button" style="display:none;margin-bottom:10px">Instalar app</button>
+  <div id="inst" class="hint" style="margin:0 0 14px"></div>
+
+  <div class="day">
+    <button id="prev" aria-label="Día anterior">‹</button>
+    <input type="date" id="date" aria-label="Día">
+    <button id="next" aria-label="Día siguiente">›</button>
+  </div>
+
+  <section class="alarm" aria-label="Alarma">
+    <h2>Alarma del día</h2>
+    <div class="grid">
+      <label>Empieza a las<input type="time" id="aTime" value="08:00"></label>
+      <label>Se repite cada
+        <select id="aEvery">
+          <option value="0">No se repite</option><option value="1">1 minuto</option><option value="5">5 minutos</option><option value="10">10 minutos</option>
+          <option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option>
+        </select>
+      </label>
+      <label>Sonido
+        <select id="aSound"><option value="clock">Despertador</option><option value="alert">Alerta</option><option value="siren">Sirena</option><option value="bell">Campana</option><option value="pulse">Pulsos</option></select>
+      </label>
+      <label>Volumen<input type="range" id="aVol" min="0.1" max="1" step="0.05" value="0.8"></label>
+    </div>
+    <div class="row">
+      <button id="arm">Activar alarma</button>
+      <button id="test">Probar sonido</button>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <form class="add" id="addForm" onsubmit="return false">
+    <input type="text" id="newText" placeholder="Nueva tarea" aria-label="Nueva tarea" maxlength="200">
+    <input type="time" id="newTime" aria-label="Hora opcional">
+    <button class="mic" id="mic" type="button" aria-label="Dictar tarea con la voz">🎤</button><button class="primary" id="addBtn" type="button">Agregar</button>
+  </form>
+
+  <div id="voz"></div>
+  <ul id="list"></ul>
+  <div id="off" class="hint" style="margin:18px 0 0;font-weight:600"></div>
+  <p class="hint" style="margin-top:8px">Instálala (menú del navegador → «Instalar app» o «Agregar a pantalla de inicio») y funciona sin internet. La alarma suena mientras la app esté abierta; al activarla se mantiene la pantalla encendida, así que conviene dejar el celular cargando. Si la abres tarde, te muestra la alarma que se perdió en los últimos 10 minutos.</p>
+</main>
+
+<div id="ring" role="alertdialog" aria-live="assertive" aria-label="Alarma">
+  <button id="mute" aria-label="Apagar el sonido" title="Apagar el sonido">🔕</button>
+  <h2>Hora de tus tareas</h2>
+  <p id="rh" style="margin:6px 0 0;font-weight:600">Toca 🔕 para apagar el sonido y leer con calma.</p>
+  <ul id="ringList"></ul>
+  <button id="close">Cerrar</button>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var S={tasks:{},alarm:{time:"08:00",every:"0",sound:"clock",vol:"1",on:false}};
+  try{var raw=localStorage.getItem("pend-v1");if(raw){S=Object.assign(S,JSON.parse(raw))}}catch(e){}
+  function save(){try{localStorage.setItem("pend-v1",JSON.stringify(S))}catch(e){}if(window.Android)try{Android.sync(JSON.stringify(S))}catch(e){}}
+  function ymd(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+  var cur=ymd(new Date());
+  function tasks(day){return S.tasks[day]||(S.tasks[day]=[])}
+  function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+
+  function render(){
+    $("date").value=cur;
+    var dt=new Date(cur+"T12:00:00");
+    $("sub").textContent=dt.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
+    var l=tasks(cur).slice().sort(function(a,b){return (a.time||"99:99")<(b.time||"99:99")?-1:1});
+    $("list").innerHTML=l.length?l.map(function(t){
+      return '<li class="'+(t.done?"done":"")+'"><input type="checkbox" data-id="'+t.id+'" '+(t.done?"checked":"")+' aria-label="Hecha"><span class="t">'+esc(t.text)+'</span>'+(t.time?'<span class="h">'+t.time+'</span>':'')+'<button class="x" data-del="'+t.id+'" aria-label="Eliminar">✕</button></li>';
+    }).join(""):'<div class="empty">No hay tareas para este día. Escribe la primera arriba.</div>';
+    $("aTime").value=S.alarm.time;$("aEvery").value=S.alarm.every;$("aSound").value=S.alarm.sound;$("aVol").value=S.alarm.vol;
+    $("arm").textContent=S.alarm.on?"Alarma activa (toca para apagar)":"Activar alarma";
+    $("arm").className=S.alarm.on?"on":"";
+    status();
+  }
+  function status(){
+    var a=S.alarm;
+    $("status").textContent=a.on?("Sonará hoy desde las "+a.time+(a.every!="0"?", cada "+a.every+" min, mientras haya tareas pendientes.":" una sola vez.")):"Alarma apagada.";
+  }
+  function add(){
+    var t=$("newText").value.trim();if(!t)return;
+    tasks(cur).push({id:Date.now()+Math.random().toString(36).slice(2,5),text:t,time:$("newTime").value,done:false});
+    $("newText").value="";$("newTime").value="";save();render();$("newText").focus();
+  }
+  $("addBtn").onclick=add;
+  $("newText").onkeydown=function(e){if(e.key==="Enter")add()};
+  $("list").onclick=function(e){
+    var id=e.target.getAttribute("data-id"),del=e.target.getAttribute("data-del");
+    if(id){tasks(cur).forEach(function(t){if(t.id===id)t.done=e.target.checked});save();render()}
+    if(del){S.tasks[cur]=tasks(cur).filter(function(t){return t.id!==del});save();render()}
+  };
+  function shift(n){var d=new Date(cur+"T12:00:00");d.setDate(d.getDate()+n);cur=ymd(d);render()}
+  $("prev").onclick=function(){shift(-1)};$("next").onclick=function(){shift(1)};
+  $("date").onchange=function(){if($("date").value){cur=$("date").value;render()}};
+  ["aTime","aEvery","aSound","aVol"].forEach(function(id){
+    $(id).onchange=$(id).oninput=function(){S.alarm.time=$("aTime").value||"08:00";S.alarm.every=$("aEvery").value;S.alarm.sound=$("aSound").value;S.alarm.vol=$("aVol").value;save();status()};
+  });
+
+  /* Voz */
+  var NUM={una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12};
+  var DIAS=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  var SPLIT=/\s*(?:[.;]| y luego | luego | además | ademas | también | otra tarea | siguiente tarea | nueva tarea )\s*/i;
+  function parse(seg){
+    var s=" "+seg.toLowerCase().replace(/\s+/g," ")+" ",day=cur,time="",m,off=null,base=new Date();base.setHours(12,0,0,0);
+    s=s.replace(/ (de|por|en) la mañana /g," AMX ").replace(/ (de|por|en) la tarde /g," PMX ").replace(/ (de|por|en) la noche /g," NTX ");
+    if(/ pasado mañana /.test(s)){off=2;s=s.replace(" pasado mañana "," ")}
+    else if(/ mañana /.test(s)){off=1;s=s.replace(" mañana "," ")}
+    else if(/ hoy /.test(s)){off=0;s=s.replace(" hoy "," ")}
+    else DIAS.forEach(function(d,i){var r=new RegExp(" (el )?(próximo |proximo )?"+d+" ");if(off===null&&r.test(s)){off=(i-base.getDay()+7)%7||7;s=s.replace(r," ")}});
+    if(off!==null){base.setDate(base.getDate()+off);day=ymd(base)}
+    m=/ a (?:las|la) (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:[:.](\d{2})| y (media|cuarto)| menos cuarto)?(?: ?(am|pm|a\.? ?m\.?|p\.? ?m\.?))?(?: (AMX|PMX|NTX))?/.exec(s);
+    if(m){
+      var h=NUM[m[1]]||parseInt(m[1],10),mi=0;
+      if(m[2])mi=+m[2];else if(m[3]==="media")mi=30;else if(m[3]==="cuarto")mi=15;else if(/menos cuarto/.test(m[0])){h-=1;mi=45}
+      var pm=/^p/.test(m[4]||"")||m[5]==="PMX"||m[5]==="NTX",am=/^a/.test(m[4]||"")||m[5]==="AMX";
+      if(pm&&h<12)h+=12;else if(!am&&!pm&&h>=1&&h<=6)h+=12;
+      if(h>=0&&h<24)time=(h<10?"0":"")+h+":"+(mi<10?"0":"")+mi;
+      s=s.replace(m[0]," ");
+    }
+    s=s.replace(/ (AMX|PMX|NTX) /g," ").trim().replace(/^((por favor|recuérdame|recuerdame|recordarme|agrega|agregar|añade|añadir|anota|anotar|apunta|apuntar|nueva tarea|tarea|tengo que|debo|necesito|que|para|y) )+/,"").replace(/( (a|el|en|de|para|y))+$/,"").trim();
+    return{text:s.charAt(0).toUpperCase()+s.slice(1),day:day,time:time};
+  }
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,vz=$("voz");
+  function vmsg(m){vz.style.display="block";vz.textContent=m}
+  function dlabel(d){return d===ymd(new Date())?"hoy":new Date(d+"T12:00:00").toLocaleDateString("es",{weekday:"short",day:"numeric",month:"short"})}
+  function showVoz(items){
+    vz.style.display="block";
+    vz.innerHTML="<b>Entendí:</b><ul style='margin:8px 0'>"+items.map(function(x){return"<li style='margin-bottom:4px'><span class='t'>"+esc(x.text)+"</span><span class='h'>"+dlabel(x.day)+(x.time?" · "+x.time:"")+"</span></li>"}).join("")+"</ul><div class='row'><button class='primary' id='vok'>Agregar</button><button id='vno'>Descartar</button></div>";
+    $("vok").onclick=function(){items.forEach(function(x){tasks(x.day).push({id:Date.now()+Math.random().toString(36).slice(2,5),text:x.text,time:x.time,done:false})});save();vz.style.display="none";render()};
+    $("vno").onclick=function(){vz.style.display="none"};
+  }
+  function fromText(t){var items=[];t.split(SPLIT).forEach(function(g){if(g&&g.trim()){var p=parse(g);if(p.text)items.push(p)}});if(items.length)showVoz(items);else if(t.trim())vmsg("No entendí ninguna tarea, intenta otra vez.")}
+  window.nativeVoice=fromText;
+  $("mic").onclick=function(){
+    if(window.Android){Android.startVoice();return}
+    if(!SR){vmsg("Tu navegador no permite dictado por voz. Prueba con Chrome o Edge.");return}
+    if(rec){rec.stop();return}
+    var fin="";rec=new SR();rec.lang="es-CO";rec.interimResults=true;rec.continuous=false;
+    rec.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;fin=t;vmsg("🎤 "+t)};
+    rec.onerror=function(e){vmsg(e.error==="not-allowed"?"Permite el micrófono para poder dictar.":e.error==="network"?"El dictado necesita internet.":"No te escuché bien, intenta otra vez.")};
+    rec.onend=function(){$("mic").className="mic";rec=null;fromText(fin)};
+    $("mic").className="mic rec";vmsg("🎤 Escuchando… por ejemplo: «mañana a las 3 de la tarde llamar al médico»");
+    try{rec.start()}catch(x){rec=null;$("mic").className="mic"}
+  };
+  /* Sonido */
+  var ctx=null,loop=null,stopTimer=null;
+  function audio(){
+    if(!ctx){var C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C()}
+    if(ctx&&ctx.state==="suspended")ctx.resume();
+    return ctx;
+  }
+  function tone(f,t0,dur,type,vol,f2){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.linearRampToValueAtTime(f2,t0+dur);
+    g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+dur+0.05);
+  }
+  function once(kind){
+    if(!audio())return;var v=parseFloat(S.alarm.vol)*0.6,t=ctx.currentTime+0.05,i;
+    if(kind==="clock"){for(i=0;i<10;i++)tone(2200,t+i*0.11+(i>4?0.3:0),0.07,"square",v*0.5)}
+    else if(kind==="alert"){[660,880,1100,1320,1100,1320].forEach(function(f,j){tone(f,t+j*0.16,0.15,"sawtooth",v*0.5)})}
+    else if(kind==="siren"){tone(600,t,0.6,"sawtooth",v*0.6,1100);tone(1100,t+0.6,0.6,"sawtooth",v*0.6,600)}
+    else if(kind==="bell"){[880,1320,1760].forEach(function(f,j){tone(f,t,1.6,"sine",v/(j+1))});tone(880,t+0.9,1.6,"sine",v*0.6)}
+    else{for(i=0;i<4;i++)tone(1000,t+i*0.22,0.12,"square",v*0.5)}
+    if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
+  }
+  function startLoop(kind){stopLoop();once(kind);loop=setInterval(function(){once(kind)},2200);stopTimer=setTimeout(stopLoop,180000)}
+  function stopLoop(){clearInterval(loop);clearTimeout(stopTimer);loop=null;if(navigator.vibrate)navigator.vibrate(0)}
+  $("test").onclick=function(){if(window.Android){Android.test(S.alarm.sound,S.alarm.vol)}else{audio();once(S.alarm.sound)}};
+
+  var wlk=null;
+  function wl(){if(S.alarm.on&&"wakeLock" in navigator&&!document.hidden){navigator.wakeLock.request("screen").then(function(l){wlk=l}).catch(function(){})}}
+  /* Alarma */
+  $("arm").onclick=function(){
+    audio();
+    S.alarm.on=!S.alarm.on;save();render();if(S.alarm.on)wl();else if(wlk){wlk.release();wlk=null}
+    if(S.alarm.on&&"Notification" in window&&Notification.permission==="default"){try{Notification.requestPermission()}catch(e){}}
+  };
+  function ring(){
+    var today=ymd(new Date());
+    var pend=tasks(today).filter(function(t){return !t.done}).sort(function(a,b){return (a.time||"99:99")<(b.time||"99:99")?-1:1});
+    if(!pend.length)return;
+    $("ringList").innerHTML=pend.map(function(t){return '<li><span class="t">'+esc(t.text)+'</span>'+(t.time?'<span class="h">'+t.time+'</span>':'')+'</li>'}).join("");
+    $("ring").className="show";
+    if(!window.Android)startLoop(S.alarm.sound);
+    try{if(!window.Android&&"Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker){navigator.serviceWorker.ready.then(function(r){r.showNotification("Tienes "+pend.length+" tarea(s) pendiente(s)",{body:pend.slice(0,4).map(function(t){return t.text}).join("\n"),requireInteraction:true,vibrate:[300,100,300,100,300],tag:"alarma",renotify:true,icon:"icon-192.png"})})}}catch(e){}
+    document.title="⏰ Tareas pendientes";
+  }
+  window.nativeRing=function(){ring()};
+  $("mute").onclick=function(){stopLoop();if(window.Android)Android.mute();$("ring").className="show quiet"};
+  $("close").onclick=function(){stopLoop();if(window.Android)Android.mute();$("ring").className="";document.title="Pendientes con alarma"};
+  var last="";
+  function tick(win){
+    if(!S.alarm.on||window.Android)return;
+    var now=new Date(),p=S.alarm.time.split(":"),start=new Date(now);
+    start.setHours(+p[0],+p[1],0,0);
+    var diff=now-start;if(diff<0)return;
+    var every=parseInt(S.alarm.every,10)*60000,slot=every?Math.floor(diff/every):0;
+    var slotStart=diff-(every?diff%every:diff);
+    if(diff-slotStart>win)return;
+    var key=ymd(now)+"#"+slot;
+    if(key===last)return;
+    try{if(localStorage.getItem("pend-last")===key){last=key;return}localStorage.setItem("pend-last",key)}catch(e){}
+    last=key;ring();
+  }
+  setInterval(function(){tick(240000)},1000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){tick(600000);wl()}});
+  render();wl();if(window.Android)try{Android.sync(JSON.stringify(S))}catch(e){}
+  var dp=null,inst=$("install"),sa=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+  if(!sa)inst.style.display="inline-block";
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e});
+  window.addEventListener("appinstalled",function(){inst.style.display="none"});
+  inst.onclick=function(){
+    if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;inst.style.display="none"})}
+    else{$("inst").textContent=/iphone|ipad/i.test(navigator.userAgent)?"En iPhone: toca Compartir y luego «Agregar a pantalla de inicio».":"Abre el menú del navegador (⋮ o ⋯) y elige «Instalar app» o «Agregar a pantalla de inicio». Si no aparece, recarga la página con internet y vuelve a intentar."}
+  };
+  function off(m){$("off").textContent=m}
+  if(window.Android){off("✔ App nativa: la alarma suena aunque cierres la app.");inst.style.display="none";var hs=document.querySelectorAll(".hint");hs[hs.length-1].style.display="none"}
+  else if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").then(function(){return navigator.serviceWorker.ready}).then(function(){return caches.open("pendientes-v4")}).then(function(c){return c.match("./")}).then(function(r){off(r?"✔ Lista para usar sin internet.":"Preparando el modo sin internet… recarga la página una vez.")}).catch(function(err){off((navigator.onLine?"⚠ No se pudo activar el modo sin internet. Detalle: ":"Sin conexión. Detalle: ")+(err&&(err.name+" - "+err.message)||err)+" | https: "+(location.protocol==="https:")+" | controlador: "+!!navigator.serviceWorker.controller)});
+  }else off("⚠ Este navegador no admite el modo sin internet.");
+})();
+</script>
+</body>
+</html>
